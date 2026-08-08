@@ -20,13 +20,19 @@ const MATERIALS = [
 ] as const;
 
 export function SettingsPanel() {
-  const {
-    wireThickness, setWireThickness,
-    wireLength, setWireLength,
-    wireType, setWireType,
-    backdropId, setBackdrop,
-    mirrorMode, toggleMirrorMode,
-  } = useStore();
+  // Selector per field rather than the whole store: destructuring `useStore()`
+  // subscribes to every key, so dragging a bead across the wire was re-rendering
+  // the panel — and its twelve backdrop swatches — on each pointer frame.
+  const wireThickness = useStore((s) => s.wireThickness);
+  const setWireThickness = useStore((s) => s.setWireThickness);
+  const wireLength = useStore((s) => s.wireLength);
+  const setWireLength = useStore((s) => s.setWireLength);
+  const wireType = useStore((s) => s.wireType);
+  const setWireType = useStore((s) => s.setWireType);
+  const backdropId = useStore((s) => s.backdropId);
+  const setBackdrop = useStore((s) => s.setBackdrop);
+  const mirrorMode = useStore((s) => s.mirrorMode);
+  const toggleMirrorMode = useStore((s) => s.toggleMirrorMode);
 
   const open = useProjects((s) => s.settingsOpen);
   const setOpen = useProjects((s) => s.setSettingsOpen);
@@ -58,8 +64,10 @@ export function SettingsPanel() {
             <CardContent className="flex flex-col gap-5">
               {/* A corner affordance rather than a titled header: the panel is
                   the only thing on this side of the wire, so naming it would
-                  cost a row and answer a question nobody is asking. */}
-              <div className="-mb-1 flex justify-end">
+                  cost a row and answer a question nobody is asking. Pulled up
+                  into the card's own padding — sat on the content grid it was
+                  holding a full row of empty panel above the first setting. */}
+              <div className="-mt-3 -mr-3 -mb-2 flex justify-end">
                 <button
                   aria-label="Hide settings"
                   onClick={() => setOpen(false)}
@@ -228,7 +236,12 @@ function Section({ label, summary, children }: {
       {/* The group sits on the trigger rather than the root: `aria-expanded` is
           the trigger's own attribute, and it is what turns the chevron. */}
       <CollapsibleTrigger className="group/section flex cursor-pointer items-center justify-between gap-2 text-left">
-        <span className="text-sm leading-none font-medium">{label}</span>
+        {/* An eyebrow rather than a heading at the same size and weight as the
+            controls under it, which left the panel reading as one flat list of
+            labels. Same micro-header the bead picker groups its shelves with. */}
+        <span className="text-[11px] leading-none font-medium tracking-[0.09em] text-muted-foreground uppercase">
+          {label}
+        </span>
         <span className="flex items-center gap-1.5">
           {summary && <span className="text-xs text-muted-foreground">{summary}</span>}
           <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-aria-expanded/section:rotate-180" />
