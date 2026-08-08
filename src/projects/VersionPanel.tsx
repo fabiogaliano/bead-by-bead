@@ -145,7 +145,7 @@ export function VersionPanel({ open, onClose }: { open: boolean; onClose: () => 
                     <div className="flex items-center gap-1 border-t border-border/50 px-3 py-2">
                       <div className="min-w-0 flex-1">
                         <span className="block text-sm font-medium">v{version.n}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground tabular-nums">
                           {beadCount(version.design)} beads · {relativeTime(version.createdAt)}
                         </span>
                       </div>

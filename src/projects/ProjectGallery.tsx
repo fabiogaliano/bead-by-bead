@@ -52,8 +52,8 @@ export function ProjectGallery() {
       <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8">
         <header className="mb-8 flex items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-medium tracking-tight">Your necklaces</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <h1 className="text-2xl font-medium tracking-tight text-balance">Your necklaces</h1>
+            <p className="mt-1 text-sm text-muted-foreground tabular-nums">
               {projects.length} {projects.length === 1 ? 'project' : 'projects'}
             </p>
           </div>
@@ -132,7 +132,7 @@ export function ProjectGallery() {
                         className="min-w-0 flex-1 cursor-pointer text-left"
                       >
                         <span className="block truncate text-sm font-medium">{project.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground tabular-nums">
                           {count > 0 ? `v${count} · ` : ''}
                           {beadCount(project.working)} beads · {relativeTime(project.updatedAt)}
                         </span>

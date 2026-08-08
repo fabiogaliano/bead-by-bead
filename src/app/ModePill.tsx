@@ -27,7 +27,10 @@ export function ModePill() {
       <button
         onClick={() => pickBead(activeBeadId)}
         className={cn(
-          'pointer-events-auto flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium',
+          // h-9 to share a horizon with the toolbar: they sit on the same line
+          // of the frame, and 40 against 36 read as a near miss rather than as
+          // a difference in rank.
+          'pointer-events-auto flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium',
           'transition-[background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.2,0,0,1)]',
           armed
             ? 'bg-primary text-primary-foreground shadow-[0_2px_12px_rgba(0,0,0,0.45)]'

@@ -49,7 +49,10 @@ export function Dock() {
         aria-label={stripOpen ? 'Hide the strand' : 'Show the strand'}
         aria-expanded={stripOpen}
         onClick={() => setStripOpen((open) => !open)}
-        className="pointer-events-auto grid size-7 place-items-center rounded-full bg-card/80 text-muted-foreground ring-1 ring-border backdrop-blur transition-colors duration-150 hover:text-foreground"
+        // The pill is 28px because that is all it needs to be seen; the pseudo
+        // element takes the target to 40 without spending the height, and stays
+        // inside the 8px gaps so it never overlaps the strip or the palette.
+        className="pointer-events-auto relative grid size-7 place-items-center rounded-full bg-card/80 text-muted-foreground ring-1 ring-border backdrop-blur transition-colors duration-150 before:absolute before:-inset-1.5 before:content-[''] hover:text-foreground"
       >
         {stripOpen ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
       </button>
@@ -65,14 +68,20 @@ export function Dock() {
           </p>
         )}
 
-        <span className="h-9 w-px shrink-0 bg-border" />
+        <span className="mr-2 h-9 w-px shrink-0 bg-border" />
 
         {/* `+` rather than a palette glyph `D9`: what it opens is a place to add
-            beads from, and a plus says that without a legend. */}
+            beads from, and a plus says that without a legend.
+
+            The margin is measured, not chosen: a bead's silhouette lands 33px
+            from the card's left edge — 8 of card padding, 12 of the palette's
+            own scroll padding, and 13 of the transparent halo every cut-out
+            preview carries. Against that, a plus hard on the 8px of padding was
+            the one thing in the card touching an edge. */}
         <button
           aria-label="Open the bead gallery"
           onClick={() => setGalleryOpen(true)}
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-[color,border-color,scale] duration-150 hover:border-foreground/40 hover:text-foreground active:scale-[0.96]"
+          className="mr-6 grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-[color,border-color,scale] duration-150 hover:border-foreground/40 hover:text-foreground active:scale-[0.96]"
         >
           <Plus className="size-4" />
         </button>

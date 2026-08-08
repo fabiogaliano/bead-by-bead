@@ -164,6 +164,12 @@
   html {
     @apply font-sans;
     /*
+     * Light text on a dark studio sweep is where macOS's default subpixel
+     * smoothing fattens most; antialiased keeps the labels the weight they
+     * were drawn at.
+     */
+    -webkit-font-smoothing: antialiased;
+    /*
      * Tells the platform to draw its own dark scrollbars, text selection and
      * form controls. Without it the studio sweep gets a white scrollbar track
      * cut through it. Styling the bar by hand would replace a native control

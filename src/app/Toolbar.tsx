@@ -47,7 +47,12 @@ export function Toolbar() {
           render={
             // Disabled once the wire matches the newest version, so the button
             // itself answers "have I saved this yet".
-            <Button disabled={!unpinned} onClick={() => void saveVersion()}>
+            //
+            // Outline rather than filled: the one filled control on the canvas
+            // is the mode pill, because that is the thing that changes what a
+            // click does. A solid Save version was matching it for weight from
+            // the opposite corner and winning the eye on arrival.
+            <Button variant="outline" disabled={!unpinned} onClick={() => void saveVersion()}>
               <Save /> Save version
             </Button>
           }
