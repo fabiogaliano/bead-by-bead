@@ -19,8 +19,9 @@ const PRESETS = [
 
 /**
  * Edits the selected bead when there is one, and otherwise the defaults of the
- * type picked in the palette — so a shape can be dialled in before anything is
- * placed, not only after.
+ * type loaded in the palette — so a shape can be dialled in before anything is
+ * placed, not only after. Disarmed with nothing selected there is no subject to
+ * edit, and the panel goes away rather than editing a type she did not load.
  */
 export function BeadInspector() {
   const leftBeads = useStore((s) => s.leftBeads);
@@ -32,6 +33,7 @@ export function BeadInspector() {
   const setBeadWidth = useStore((s) => s.setBeadWidth);
   const removeSelected = useStore((s) => s.removeSelected);
   const activeBeadId = useStore((s) => s.activeBeadId);
+  const armed = useStore((s) => s.armed);
   const beadSizes = useStore((s) => s.beadSizes);
   const beadWidths = useStore((s) => s.beadWidths);
   const setTemplateSize = useStore((s) => s.setTemplateSize);
@@ -46,15 +48,24 @@ export function BeadInspector() {
   const size = instance ? instance.size ?? 1 : beadSizes[template.id] ?? 1;
   const width = instance ? instance.width ?? 1 : beadWidths[template.id] ?? 1;
 
+  /**
+   * Both the bead in hand and the type it came from. Placing a bead selects it,
+   * so every adjustment after the first one lands on an instance — and writing
+   * only there meant the size she had just dialled in was forgotten the moment
+   * she placed the next bead, which snapped back to the default she had moved
+   * away from. A size chosen here is a decision about this kind of bead.
+   */
   const applySize = (next: number) => {
     if (instance) setBeadSize(instance.id, next);
-    else setTemplateSize(template.id, next);
+    setTemplateSize(instance?.beadId ?? template.id, next);
   };
 
   const applyWidth = (next: number) => {
     if (instance) setBeadWidth(instance.id, next);
-    else setTemplateWidth(template.id, next);
+    setTemplateWidth(instance?.beadId ?? template.id, next);
   };
+
+  if (!instance && !armed) return null;
 
   return (
     <Card className="pointer-events-auto absolute top-24 left-6 w-64 bg-card/80 backdrop-blur">
@@ -137,7 +148,10 @@ function Dimension({ label, hint, value, min, max, onChange }: {
         value={value}
         onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
       />
-      <div className="flex gap-1">
+      {/* 32px rather than 24: these are the panel's only discrete targets and
+          they sit under a slider that is easy to nudge past the value you
+          wanted, so they need to be worth aiming at. */}
+      <div className="flex gap-1.5">
         {PRESETS.map((preset) => {
           // Presets are clamped per axis so Width, which runs further than Size,
           // still lands on its own extremes rather than short of them.
@@ -146,8 +160,8 @@ function Dimension({ label, hint, value, min, max, onChange }: {
             <Button
               key={preset.label}
               variant={Math.abs(value - target) < 0.025 ? 'secondary' : 'outline'}
-              size="xs"
-              className="flex-1"
+              size="sm"
+              className="flex-1 px-0 text-xs"
               onClick={() => onChange(target)}
             >
               {preset.label}
