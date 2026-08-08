@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type PointerEvent as React
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Crosshair, Plus, X } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import { cn } from '@/lib/utils';
 import { INTENT_COLOR } from '@/strand/intentColors';
 import { useBeadThumbnails } from '@/beads/useBeadThumbnails';

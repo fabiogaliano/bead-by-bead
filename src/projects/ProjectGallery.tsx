@@ -16,7 +16,7 @@ export function ProjectGallery() {
   const versionCounts = useProjects((s) => s.versionCounts);
   const currentId = useProjects((s) => s.currentId);
   const openProject = useProjects((s) => s.openProject);
-  const createProject = useProjects((s) => s.createProject);
+  const beginNewProject = useProjects((s) => s.beginNewProject);
   const renameProject = useProjects((s) => s.renameProject);
   const removeProject = useProjects((s) => s.removeProject);
 
@@ -57,7 +57,7 @@ export function ProjectGallery() {
               {projects.length} {projects.length === 1 ? 'project' : 'projects'}
             </p>
           </div>
-          <Button onClick={() => void createProject()}>
+          <Button onClick={beginNewProject}>
             <Plus /> New necklace
           </Button>
         </header>

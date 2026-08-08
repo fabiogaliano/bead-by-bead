@@ -1,4 +1,4 @@
-import { BEAD_LIBRARY } from '@/beads/library';
+import type { BeadTemplate } from '@/beads/library';
 import { cn } from '@/lib/utils';
 import { useBeadThumbnails } from '@/beads/useBeadThumbnails';
 import { useStore } from '@/store/useStore';
@@ -7,8 +7,11 @@ import { useStore } from '@/store/useStore';
  * Beads on a workbench, not swatches in a widget. With the previews rendered as
  * cut-outs there is nothing to contain, so state is carried by the beads
  * themselves: the loaded one lifts and the rest recede.
+ *
+ * Which beads it shows is not its business. The palette belongs to the project
+ * and `beads/` may not read `projects/`, so the list arrives as a prop.
  */
-export function BeadPalette() {
+export function BeadPalette({ beads }: { beads: BeadTemplate[] }) {
   const activeBeadId = useStore((s) => s.activeBeadId);
   const armed = useStore((s) => s.armed);
   const pickBead = useStore((s) => s.pickBead);
@@ -28,7 +31,7 @@ export function BeadPalette() {
       )}
       onPointerLeave={() => setHoveredBeadId(null)}
     >
-      {BEAD_LIBRARY.map((template) => {
+      {beads.map((template) => {
         const isActive = activeBeadId === template.id;
         const loaded = isActive && armed;
 

@@ -1,6 +1,6 @@
 import { MousePointer2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import { useStore } from '@/store/useStore';
 
 /**

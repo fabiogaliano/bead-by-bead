@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, ChevronUp, Palette } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus } from 'lucide-react';
 import { StrandStrip } from '@/strand/StrandStrip';
 import { BeadPalette } from '@/beads/BeadPalette';
+import { usePaletteBeads, useProjects } from '@/projects/store';
 
 /**
  * Two bands with different jobs, so they get different surfaces. The strand is
@@ -10,10 +11,15 @@ import { BeadPalette } from '@/beads/BeadPalette';
  * behind it; the palette is a tool and sits in the same card the rest of the
  * page's controls use. The scrim that used to cover both was reading as a third
  * object, and it was eating the height the necklace hangs in.
+ *
+ * The row shows this project's palette and nothing else `D8`. That split is the
+ * only thing that lets the dock survive a library of 100 beads.
  */
 export function Dock() {
   const reduceMotion = useReducedMotion();
   const [stripOpen, setStripOpen] = useState(true);
+  const beads = usePaletteBeads();
+  const setGalleryOpen = useProjects((s) => s.setGalleryOpen);
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 pb-6">
@@ -49,15 +55,26 @@ export function Dock() {
       </button>
 
       <div className="pointer-events-auto flex max-w-[min(94vw,66rem)] items-center gap-1 rounded-3xl border border-border bg-card/80 p-2 backdrop-blur">
-        <BeadPalette />
+        {beads.length > 0 ? (
+          <BeadPalette beads={beads} />
+        ) : (
+          // Not a dead end: the control that refills the dock is the next thing
+          // to the right of this sentence.
+          <p className="px-3 py-3 text-xs text-muted-foreground text-pretty">
+            No beads in this project yet.
+          </p>
+        )}
 
         <span className="h-9 w-px shrink-0 bg-border" />
 
+        {/* `+` rather than a palette glyph `D9`: what it opens is a place to add
+            beads from, and a plus says that without a legend. */}
         <button
-          aria-label="Add a bead type"
-          className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-colors duration-150 hover:border-foreground/40 hover:text-foreground"
+          aria-label="Open the bead gallery"
+          onClick={() => setGalleryOpen(true)}
+          className="grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-[color,border-color,scale] duration-150 hover:border-foreground/40 hover:text-foreground active:scale-[0.96]"
         >
-          <Palette className="size-4" />
+          <Plus className="size-4" />
         </button>
       </div>
     </div>

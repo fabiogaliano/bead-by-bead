@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/ui/card';
 import { Label } from '@/ui/label';
 import { Separator } from '@/ui/separator';
 import { Slider } from '@/ui/slider';
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import {
   BEAD_SIZE_MAX, BEAD_SIZE_MIN, BEAD_WIDTH_MAX, BEAD_WIDTH_MIN,
   useStore, type BeadConfig,

@@ -7,13 +7,24 @@ const isTyping = (target: EventTarget | null) =>
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /**
+ * Whether something is covering the wire. These shortcuts all act on the strand,
+ * and the strand is not what she is looking at — Backspace would remove a bead
+ * off-screen, and Escape would close a panel and disarm the palette in one press
+ * when only the first was asked for. Each overlay owns its own Escape.
+ */
+const overlaid = () => {
+  const projects = useProjects.getState();
+  return projects.view !== 'editor' || projects.historyOpen || projects.galleryOpen;
+};
+
+/**
  * Undo is what makes the modeless canvas safe to explore: every edit is one
  * click away, so every edit has to be one keystroke away from being undone.
  */
 export function useKeyboardShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || overlaid()) return;
       const store = useStore.getState();
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {

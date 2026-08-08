@@ -5,8 +5,8 @@ const arrangement = (beadIds: string[]): BeadConfig[] =>
   beadIds.map((beadId) => ({ id: generateId(), beadId }));
 
 const ARM = [
-  'gold-rondelle', 'green-seed', 'gold-crimp', 'moonstone', 'gold-double', 'white-seed',
-  'gold-tube', 'peach-stone', 'gold-ring', 'cream-seed', 'faceted-quartz', 'gold-crimp',
+  'gold-rondelle', 'green-seed', 'gold-ring', 'moonstone', 'gold-double', 'white-seed',
+  'gold-tube', 'peach-stone', 'gold-ring', 'green-seed', 'faceted-quartz', 'gold-rondelle',
 ];
 
 /**

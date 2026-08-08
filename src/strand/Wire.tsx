@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useStore } from '@/store/useStore';
 import { Bead } from './Bead';
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import { getBeadGeometry, getBeadWidth } from '@/beads/geometry';
 import { BEAD_GAP, wireSimulation, type SideLayout } from '@/strand/physics';
 import { wasDrag } from '@/strand/picking';

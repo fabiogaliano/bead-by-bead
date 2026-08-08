@@ -12,6 +12,23 @@ export type BeadGeometrySpec =
 
 export type BeadFinish = 'gold' | 'glass' | 'stone';
 
+/**
+ * The vocabulary a maker already uses `D7`. Grouping the gallery by role is what
+ * lets her browse without knowing the name of the bead she is after.
+ */
+export type BeadRole = 'seed' | 'spacer' | 'focal' | 'charm';
+
+/**
+ * A closed list, deliberately wider than the current 12 beads. A controlled
+ * vocabulary keeps two beads of the same colour from landing in two buckets,
+ * which is the failure that makes a colour filter useless. Only the families
+ * actually present are ever offered as chips, so the unused entries cost nothing.
+ */
+export type ColorFamily =
+  | 'gold' | 'silver' | 'white' | 'cream' | 'grey' | 'black'
+  | 'peach' | 'pink' | 'red' | 'orange' | 'yellow'
+  | 'green' | 'blue' | 'purple' | 'brown' | 'clear';
+
 export interface BeadTemplate {
   id: string;
   name: string;
@@ -20,7 +37,14 @@ export interface BeadTemplate {
   swatch?: string;
   geometry: BeadGeometrySpec;
   finish: BeadFinish;
-  /** Hangs from the wire on a bail instead of being threaded onto it. */
+  role: BeadRole;
+  colorFamily: ColorFamily;
+  /**
+   * Hangs from the wire on a bail instead of being threaded onto it. Kept apart
+   * from `role: 'charm'` on purpose: this one changes how the bead is built, the
+   * role only says which shelf it browses under. They coincide today and need
+   * not tomorrow — a threaded focal drop is a charm to a maker and not to the solver.
+   */
   charm?: boolean;
   /** Low-poly lathe plus flat shading, for cut stones. */
   faceted?: boolean;
@@ -40,7 +64,13 @@ export interface BeadTemplate {
   metal?: { roughness?: number };
 }
 
-export const BEAD_LIBRARY: BeadTemplate[] = [
+/**
+ * The beads that ship with the app `D6`. Typed data in the repo, so a new one
+ * arrives with an app update and needs no migration. Custom and AI-made beads
+ * live in IndexedDB and are merged onto this list at read time by `registry.ts`
+ * — which is why this is no longer called the library. The library is the sum.
+ */
+export const BUILTIN_BEADS: BeadTemplate[] = [
   {
     id: 'green-seed',
     name: 'Lime Glass Seed',
@@ -48,6 +78,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 32% 28%, #e6f5a0, #b7d43c 45%, #6f8a1c)',
     geometry: { kind: 'rondelle', radius: 0.185, height: 0.125, hole: 0.075, chamfer: 0.03 },
     finish: 'glass',
+    role: 'seed',
+    colorFamily: 'green',
     glass: { transmission: 0.55, thickness: 0.28, roughness: 0.08, attenuationColor: '#8fbb2a', attenuationDistance: 0.4 },
   },
   {
@@ -57,16 +89,9 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 32% 28%, #ffffff, #f2ece2 45%, #bdb3a4)',
     geometry: { kind: 'rondelle', radius: 0.185, height: 0.125, hole: 0.075, chamfer: 0.03 },
     finish: 'glass',
+    role: 'seed',
+    colorFamily: 'white',
     glass: { transmission: 0.32, thickness: 0.35, roughness: 0.12, attenuationColor: '#efe6d6', attenuationDistance: 0.5 },
-  },
-  {
-    id: 'cream-seed',
-    name: 'Cream Glass Seed',
-    color: '#e8d7b4',
-    swatch: 'radial-gradient(circle at 32% 28%, #fbf1d9, #e8d7b4 45%, #a8956d)',
-    geometry: { kind: 'rondelle', radius: 0.185, height: 0.125, hole: 0.075, chamfer: 0.03 },
-    finish: 'glass',
-    glass: { transmission: 0.3, thickness: 0.35, roughness: 0.14, attenuationColor: '#dcc79b', attenuationDistance: 0.5 },
   },
   {
     id: 'gold-rondelle',
@@ -75,6 +100,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 30% 25%, #fff6d4, #f0c14b 42%, #9a6b13)',
     geometry: { kind: 'rondelle', radius: 0.155, height: 0.105, hole: 0.072, chamfer: 0.03 },
     finish: 'gold',
+    role: 'spacer',
+    colorFamily: 'gold',
     metal: { roughness: 0.14 },
   },
   {
@@ -84,6 +111,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 30% 25%, #fff6d4, #eebf4a 42%, #9a6b13)',
     geometry: { kind: 'grooved', radius: 0.115, height: 0.155, hole: 0.05, lobes: 2, groove: 0.3, chamfer: 0.022 },
     finish: 'gold',
+    role: 'spacer',
+    colorFamily: 'gold',
     metal: { roughness: 0.13 },
   },
   {
@@ -93,16 +122,9 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'linear-gradient(150deg, #fff6d4, #f0c14b 45%, #9a6b13)',
     geometry: { kind: 'barrel', radius: 0.095, height: 0.135, hole: 0.045, chamfer: 0.03 },
     finish: 'gold',
+    role: 'spacer',
+    colorFamily: 'gold',
     metal: { roughness: 0.12 },
-  },
-  {
-    id: 'gold-crimp',
-    name: 'Gold Crimp',
-    color: '#eec24f',
-    swatch: 'linear-gradient(150deg, #fff2c9, #eec24f 45%, #8f6310)',
-    geometry: { kind: 'barrel', radius: 0.062, height: 0.055, hole: 0.032, chamfer: 0.016 },
-    finish: 'gold',
-    metal: { roughness: 0.16 },
   },
   {
     id: 'gold-ring',
@@ -111,6 +133,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 50% 50%, #1a1a1a 26%, #f0c14b 30%, #fff6d4 45%, #9a6b13)',
     geometry: { kind: 'ring', radius: 0.115, tube: 0.038 },
     finish: 'gold',
+    role: 'spacer',
+    colorFamily: 'gold',
     metal: { roughness: 0.1 },
   },
   {
@@ -120,6 +144,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 32% 28%, #ffd9c4, #e6a98e 48%, #a8664c)',
     geometry: { kind: 'rondelle', radius: 0.3, height: 0.285, hole: 0.05, chamfer: 0.035, profileSteps: 26 },
     finish: 'stone',
+    role: 'focal',
+    colorFamily: 'peach',
     stone: {
       base: '#e9b198',
       secondary: '#c97f61',
@@ -137,6 +163,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 32% 28%, #ffffff, #ece5d6 48%, #b3a894)',
     geometry: { kind: 'rondelle', radius: 0.325, height: 0.31, hole: 0.05, chamfer: 0.035, profileSteps: 26 },
     finish: 'stone',
+    role: 'focal',
+    colorFamily: 'white',
     stone: {
       base: '#f1ebdd',
       secondary: '#cfc4ac',
@@ -155,6 +183,8 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'conic-gradient(from 20deg, #ffffff, #d8d0bd, #ffffff, #cbc2ad, #ffffff)',
     geometry: { kind: 'rondelle', radius: 0.29, height: 0.255, hole: 0.05, chamfer: 0.03, segments: 14, profileSteps: 7 },
     finish: 'stone',
+    role: 'focal',
+    colorFamily: 'white',
     faceted: true,
     stone: {
       base: '#f4efe3',
@@ -174,10 +204,9 @@ export const BEAD_LIBRARY: BeadTemplate[] = [
     swatch: 'radial-gradient(circle at 34% 26%, #fff6d4, #f0c14b 45%, #96670f)',
     geometry: { kind: 'heart', size: 0.16, depth: 0.13 },
     finish: 'gold',
+    role: 'charm',
+    colorFamily: 'gold',
     charm: true,
     metal: { roughness: 0.11 },
   },
 ];
-
-export const findBead = (id: string): BeadTemplate =>
-  BEAD_LIBRARY.find((b) => b.id === id) ?? BEAD_LIBRARY[0];

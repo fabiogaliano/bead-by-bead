@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import type { Project, Version } from './types';
+import type { CustomBead, Project, Version } from './types';
 
 /**
  * Everything lives in the browser. There is no account and no network, so the
@@ -13,22 +13,31 @@ import type { Project, Version } from './types';
 interface BeadsDB extends DBSchema {
   projects: { key: string; value: Project };
   versions: { key: string; value: Version; indexes: { byProject: string } };
+  beads: { key: string; value: CustomBead };
   meta: { key: string; value: { key: string; value: string } };
 }
 
 const DB_NAME = 'beads';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const LAST_PROJECT = 'lastProjectId';
 
 let handle: Promise<IDBPDatabase<BeadsDB>> | null = null;
 
 const db = () => {
+  // One connection means one upgrade path, so every object store is declared
+  // here even when it belongs to another feature. Splitting the bead table into
+  // its own module would mean two openDB calls racing the same version number.
   handle ??= openDB<BeadsDB>(DB_NAME, DB_VERSION, {
-    upgrade(database) {
-      database.createObjectStore('projects', { keyPath: 'id' });
-      const versions = database.createObjectStore('versions', { keyPath: 'id' });
-      versions.createIndex('byProject', 'projectId');
-      database.createObjectStore('meta', { keyPath: 'key' });
+    upgrade(database, oldVersion) {
+      if (oldVersion < 1) {
+        database.createObjectStore('projects', { keyPath: 'id' });
+        const versions = database.createObjectStore('versions', { keyPath: 'id' });
+        versions.createIndex('byProject', 'projectId');
+        database.createObjectStore('meta', { keyPath: 'key' });
+      }
+      if (oldVersion < 2) {
+        database.createObjectStore('beads', { keyPath: 'id' });
+      }
     },
   });
   return handle;
@@ -77,6 +86,23 @@ export async function putVersion(version: Version): Promise<void> {
 
 export async function deleteVersion(id: string): Promise<void> {
   await (await db()).delete('versions', id);
+}
+
+/**
+ * Beads she owns that did not ship with the app `D6`. Read once at startup and
+ * merged onto the built-ins, so this table being empty costs nothing.
+ */
+export async function listCustomBeads(): Promise<CustomBead[]> {
+  const all = await (await db()).getAll('beads');
+  return all.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function putCustomBead(bead: CustomBead): Promise<void> {
+  await (await db()).put('beads', bead);
+}
+
+export async function deleteCustomBead(id: string): Promise<void> {
+  await (await db()).delete('beads', id);
 }
 
 export async function getLastProjectId(): Promise<string | null> {

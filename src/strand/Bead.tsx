@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useStore, type HoverIntent } from '@/store/useStore';
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import { getBailGeometry, getBeadGeometry, getBeadWidth, getCharmDrop } from '@/beads/geometry';
 import { getBailMaterial, getBeadMaterial } from '@/beads/materials';
 import { wireSimulation } from '@/strand/physics';

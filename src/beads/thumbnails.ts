@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BEAD_LIBRARY, type BeadTemplate } from '@/beads/library';
+import { type BeadTemplate } from '@/beads/library';
 import { getBailGeometry, getBeadGeometry, getCharmDrop } from './geometry';
 import { getBailMaterial, getBeadMaterial } from './materials';
 import { STUDIO_BACKGROUND, STUDIO_LIGHTS } from '@/studio/lights';
@@ -13,7 +13,11 @@ import { STUDIO_BACKGROUND, STUDIO_LIGHTS } from '@/studio/lights';
 
 const SIZE = 192;
 
-let cached: Record<string, string> | null = null;
+/** Grows as beads appear. A bead's preview never changes, so nothing is evicted. */
+const cache: Record<string, string> = {};
+
+/** Set once WebGL has refused. Retrying would open a context per call forever. */
+let unavailable = false;
 
 function buildEnvironmentScene() {
   const scene = new THREE.Scene();
@@ -57,7 +61,7 @@ function buildSubject(template: BeadTemplate) {
   return group;
 }
 
-function generate(): Record<string, string> {
+function render(templates: BeadTemplate[]) {
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     alpha: true,
@@ -83,9 +87,8 @@ function generate(): Record<string, string> {
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
   const box = new THREE.Box3();
   const sphere = new THREE.Sphere();
-  const result: Record<string, string> = {};
 
-  for (const template of BEAD_LIBRARY) {
+  for (const template of templates) {
     const subject = buildSubject(template);
     scene.add(subject);
 
@@ -103,7 +106,7 @@ function generate(): Record<string, string> {
     camera.updateProjectionMatrix();
 
     renderer.render(scene, camera);
-    result[template.id] = renderer.domElement.toDataURL('image/png');
+    cache[template.id] = renderer.domElement.toDataURL('image/png');
 
     scene.remove(subject);
   }
@@ -113,18 +116,25 @@ function generate(): Record<string, string> {
   for (const item of disposables) item.dispose();
   renderer.dispose();
   renderer.forceContextLoss();
-
-  return result;
 }
 
-/** Data URLs keyed by bead id. Generated once; empty if WebGL is unavailable. */
-export function getBeadThumbnails(): Record<string, string> {
-  if (!cached) {
+/**
+ * Data URLs keyed by bead id. Only the beads that have no preview yet are
+ * drawn, so a custom bead arriving later costs one render rather than a redraw
+ * of the whole library — and the context is opened only when there is work.
+ *
+ * The returned record is a fresh object each call, because React state that is
+ * mutated in place does not re-render.
+ */
+export function getBeadThumbnails(templates: BeadTemplate[]): Record<string, string> {
+  const missing = unavailable ? [] : templates.filter((template) => !(template.id in cache));
+  if (missing.length > 0) {
     try {
-      cached = generate();
+      render(missing);
     } catch {
-      cached = {};
+      // No WebGL. The palette falls back to CSS swatches on its own.
+      unavailable = true;
     }
   }
-  return cached;
+  return { ...cache };
 }

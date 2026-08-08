@@ -1,4 +1,15 @@
+import type { BeadTemplate } from '@/beads/library';
 import type { Design } from '@/store/useStore';
+
+/**
+ * A bead she made, or one an AI made for her `D6`. Structurally a `BeadTemplate`
+ * with provenance attached, so the renderer needs no second code path — it is
+ * handed the same shape a built-in has.
+ */
+export interface CustomBead extends BeadTemplate {
+  createdAt: number;
+  updatedAt: number;
+}
 
 export interface Project {
   id: string;

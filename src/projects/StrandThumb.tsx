@@ -1,4 +1,4 @@
-import { findBead } from '@/beads/library';
+import { findBead } from '@/beads/registry';
 import { useBeadThumbnails } from '@/beads/useBeadThumbnails';
 import { cn } from '@/lib/utils';
 import type { BeadConfig, Design } from '@/store/useStore';

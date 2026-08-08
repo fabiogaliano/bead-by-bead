@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { generateId } from '@/lib/id';
+import type { BeadTemplate } from '@/beads/library';
+import { useBeadRegistry } from '@/beads/registry';
 import { DEFAULT_DESIGN, designOf, useStore, type Design } from '@/store/useStore';
 import * as db from './db';
 import { beadCount, signatureOf, type Project, type Version } from './types';
@@ -13,7 +15,8 @@ import { SEED_PROJECT_NAME, seedDesign } from './seed';
  * is why `loadDesign` clears the history stack.
  */
 
-type View = 'gallery' | 'editor';
+/** `setup` is picking the beads for a necklace that does not exist yet `D12`. */
+type View = 'gallery' | 'editor' | 'setup';
 
 interface ProjectsState {
   ready: boolean;
@@ -28,9 +31,15 @@ interface ProjectsState {
   notice: string | null;
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
+  galleryOpen: boolean;
+  setGalleryOpen: (open: boolean) => void;
 
   init: () => Promise<void>;
-  createProject: (name?: string) => Promise<void>;
+  /** Opens the bead picking step. Writes nothing `D12`. */
+  beginNewProject: () => void;
+  /** Writes the project and opens it, with the beads she picked as its palette. */
+  confirmNewProject: (beadIds: string[]) => Promise<void>;
+  cancelNewProject: () => void;
   openProject: (id: string) => Promise<void>;
   renameProject: (id: string, name: string) => Promise<void>;
   removeProject: (id: string) => Promise<void>;
@@ -40,6 +49,8 @@ interface ProjectsState {
   removeVersion: (id: string) => Promise<void>;
   clearNotice: () => void;
   persistWorking: (design: Design) => Promise<void>;
+  /** Adds the bead to this project's palette, or removes it `D8`. */
+  togglePaletteBead: (beadId: string) => Promise<void>;
 }
 
 /**
@@ -68,14 +79,36 @@ const nextName = (projects: Project[]) => {
   }
 };
 
-const newProject = (name: string, working: Design): Project => ({
+/**
+ * `paletteIds` is always passed, never defaulted. A necklace she starts on
+ * purpose gets the beads she picked `D12`; the seeded first project and the
+ * emergency replacement below both get `null`, meaning every bead. Leaving a
+ * default here is how a project ends up on the wire with an empty dock and no
+ * picker in front of it.
+ */
+const newProject = (
+  name: string,
+  working: Design,
+  paletteIds: string[] | null
+): Project => ({
   id: generateId(),
   name,
   createdAt: Date.now(),
   updatedAt: Date.now(),
-  paletteIds: null,
+  paletteIds,
   working,
 });
+
+/**
+ * The one and only startup read. `init` is called from an effect, and React's
+ * StrictMode runs effects twice in development — two calls both reached
+ * `listProjects()` before either wrote, both saw an empty database, and both
+ * seeded. A first load produced two identical projects.
+ *
+ * Holding the promise rather than a boolean is what makes the second caller
+ * wait for the first instead of racing past it.
+ */
+let booting: Promise<void> | null = null;
 
 export const useProjects = create<ProjectsState>((set, get) => {
   /** Puts a project on the wire without deciding which screen she is on. */
@@ -111,12 +144,19 @@ export const useProjects = create<ProjectsState>((set, get) => {
     notice: null,
     historyOpen: false,
     setHistoryOpen: (open) => set({ historyOpen: open }),
+    galleryOpen: false,
+    setGalleryOpen: (open) => set({ galleryOpen: open }),
 
-    init: async () => {
+    init: () => (booting ??= (async () => {
+      // Before anything is put on the wire. `findBead` is synchronous and runs
+      // inside the render loop, so the registry has to be whole by the first
+      // frame — `ready` is what holds that frame back.
+      useBeadRegistry.getState().setCustomBeads(await db.listCustomBeads());
+
       const projects = await db.listProjects();
 
       if (projects.length === 0) {
-        const first = newProject(SEED_PROJECT_NAME, seedDesign());
+        const first = newProject(SEED_PROJECT_NAME, seedDesign(), null);
         await db.putProject(first);
         set({ projects: [first] });
         await load(first);
@@ -128,21 +168,43 @@ export const useProjects = create<ProjectsState>((set, get) => {
       const lastId = await db.getLastProjectId();
       await load(projects.find((p) => p.id === lastId) ?? projects[0]);
       set({ ready: true, view: 'editor' });
-    },
+    })()),
 
-    createProject: async (name) => {
-      const project = newProject(name?.trim() || nextName(get().projects), DEFAULT_DESIGN);
+    beginNewProject: () =>
+      set({ view: 'setup', notice: null, historyOpen: false, galleryOpen: false }),
+
+    // Nothing was written, so there is nothing to undo. The wire still holds
+    // whichever project was open before she pressed New.
+    cancelNewProject: () => set({ view: 'gallery' }),
+
+    confirmNewProject: async (beadIds) => {
+      if (beadIds.length === 0) return;
+
+      // Stored in library order, not click order, so the dock reads the same way
+      // in every project regardless of the order she happened to pick them.
+      const chosen = new Set(beadIds);
+      const palette = useBeadRegistry
+        .getState()
+        .beads.map((bead) => bead.id)
+        .filter((id) => chosen.has(id));
+
+      const project = newProject(nextName(get().projects), DEFAULT_DESIGN, palette);
       await db.putProject(project);
       set((state) => ({ projects: [project, ...state.projects] }));
       await load(project);
-      set({ view: 'editor', notice: null, historyOpen: false });
+      set({ view: 'editor', notice: null, historyOpen: false, galleryOpen: false });
+
+      // The dock is new, so the loaded bead almost certainly is not in it. Point
+      // at the first one she picked rather than at whatever the last project left
+      // selected, which she would have no way of seeing.
+      useStore.setState({ activeBeadId: palette[0], armed: false });
     },
 
     openProject: async (id) => {
       const project = get().projects.find((p) => p.id === id);
       if (!project) return;
       await load(project);
-      set({ view: 'editor', notice: null, historyOpen: false });
+      set({ view: 'editor', notice: null, historyOpen: false, galleryOpen: false });
     },
 
     renameProject: async (id, name) => {
@@ -167,7 +229,11 @@ export const useProjects = create<ProjectsState>((set, get) => {
         await load(remaining[0]);
         return;
       }
-      const fresh = newProject(nextName([]), DEFAULT_DESIGN);
+      // She deleted her last project; this only exists so the app has something
+      // to show. It gets every bead rather than none, because she did not ask
+      // for a new necklace and must not be made to furnish one before she can
+      // see the wire again.
+      const fresh = newProject(nextName([]), DEFAULT_DESIGN, null);
       await db.putProject(fresh);
       set({ projects: [fresh] });
       await load(fresh);
@@ -176,7 +242,7 @@ export const useProjects = create<ProjectsState>((set, get) => {
     // The screen switches first and the counts arrive after. Waiting on a read
     // before showing the gallery would put a blank frame between the two.
     showGallery: async () => {
-      set({ view: 'gallery', notice: null, historyOpen: false });
+      set({ view: 'gallery', notice: null, historyOpen: false, galleryOpen: false });
       const counts = await Promise.all(
         get().projects.map(async (p) => [p.id, await db.countVersions(p.id)] as const)
       );
@@ -243,8 +309,82 @@ export const useProjects = create<ProjectsState>((set, get) => {
       markSaved(design);
       set((state) => ({ projects: state.projects.map((p) => (p.id === next.id ? next : p)) }));
     },
+
+    togglePaletteBead: async (beadId) => {
+      const { currentId, projects } = get();
+      const project = projects.find((p) => p.id === currentId);
+      if (!project) return;
+
+      const library = useBeadRegistry.getState().beads.map((b) => b.id);
+      // `null` is every bead `D12`. The first edit materialises the list, and it
+      // stays materialised — collapsing back to `null` when all are selected
+      // would quietly re-subscribe her to beads a future app update ships.
+      const chosen = new Set(project.paletteIds ?? library);
+      if (chosen.has(beadId)) chosen.delete(beadId);
+      else chosen.add(beadId);
+
+      // Rebuilt in library order rather than click order, so adding a bead
+      // never reshuffles the dock she has already learned the shape of.
+      const next = {
+        ...project,
+        paletteIds: library.filter((id) => chosen.has(id)),
+        updatedAt: Date.now(),
+      };
+      await db.putProject(next);
+      set((state) => ({ projects: state.projects.map((p) => (p.id === next.id ? next : p)) }));
+
+      // Keep the loaded bead inside the dock. Removing the loaded one would arm
+      // a click with a bead she can no longer see; adding one back to a palette
+      // whose loaded bead is already gone would leave the inspector editing the
+      // defaults of a bead she cannot reach. Both end with an unreachable
+      // selection, so both are answered here.
+      const palette = next.paletteIds ?? [];
+      const active = useStore.getState().activeBeadId;
+      if (!palette.includes(active)) {
+        const fallback = chosen.has(beadId) ? beadId : palette[0];
+        // An empty palette has nothing to point at, so the stale id stands
+        // until she adds a bead — at which point this runs again.
+        if (fallback) useStore.setState({ activeBeadId: fallback, armed: false });
+      }
+    },
   };
 });
+
+/** The open project, or nothing before `init` has finished. */
+export function useCurrentProject(): Project | undefined {
+  const currentId = useProjects((s) => s.currentId);
+  const projects = useProjects((s) => s.projects);
+  return projects.find((p) => p.id === currentId);
+}
+
+/**
+ * The beads in the dock `D8`. Resolved against the registry rather than trusted
+ * as ids, so a palette that still names a deleted bead shows what survives
+ * instead of a gap.
+ */
+export function usePaletteBeads(): BeadTemplate[] {
+  const project = useCurrentProject();
+  const library = useBeadRegistry((s) => s.beads);
+  const paletteIds = project?.paletteIds ?? null;
+
+  return useMemo(() => {
+    if (!paletteIds) return library;
+    const chosen = new Set(paletteIds);
+    return library.filter((bead) => chosen.has(bead.id));
+  }, [library, paletteIds]);
+}
+
+/** Membership test for the bead gallery's cards. */
+export function usePaletteIds(): Set<string> {
+  const project = useCurrentProject();
+  const library = useBeadRegistry((s) => s.beads);
+  const paletteIds = project?.paletteIds ?? null;
+
+  return useMemo(
+    () => new Set(paletteIds ?? library.map((bead) => bead.id)),
+    [library, paletteIds]
+  );
+}
 
 /** The piece currently on the wire, rebuilt whenever any part of it changes. */
 export function useLiveDesign(): Design {
