@@ -1,174 +1,96 @@
-import { Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronsLeft, X } from 'lucide-react';
 import { Button } from '@/ui/button';
 import { Card, CardContent } from '@/ui/card';
-import { Label } from '@/ui/label';
 import { Separator } from '@/ui/separator';
-import { Slider } from '@/ui/slider';
-import { findBead } from '@/beads/registry';
-import {
-  BEAD_SIZE_MAX, BEAD_SIZE_MIN, BEAD_WIDTH_MAX, BEAD_WIDTH_MIN,
-  useStore, type BeadConfig,
-} from '@/store/useStore';
-
-const PRESETS = [
-  { label: 'S', factor: 0.75 },
-  { label: 'M', factor: 1 },
-  { label: 'L', factor: 1.4 },
-  { label: 'XL', factor: 1.8 },
-];
+import { PanelTab } from '@/app/PanelTab';
+import { useIsCompact } from '@/lib/viewport';
+import { useProjects } from '@/projects/store';
+import { useStore } from '@/store/useStore';
+import { BeadControls } from './beadEditing';
+import { useBeadSubject } from './useBeadSubject';
 
 /**
- * Edits the selected bead when there is one, and otherwise the defaults of the
- * type loaded in the palette — so a shape can be dialled in before anything is
- * placed, not only after. Disarmed with nothing selected there is no subject to
- * edit, and the panel goes away rather than editing a type she did not load.
+ * The bead's size and width, beside the wire. On a phone these controls live in
+ * the island under the mode pill instead `ModePill` — there is no room for a
+ * panel over a 390px necklace, and the pill is already where the bead in hand
+ * is named.
  */
 export function BeadInspector() {
-  const leftBeads = useStore((s) => s.leftBeads);
-  const rightBeads = useStore((s) => s.rightBeads);
-  const centerBead = useStore((s) => s.centerBead);
-  const selectedBeadId = useStore((s) => s.selectedBeadId);
+  const { instance, template, editing } = useBeadSubject();
   const selectBead = useStore((s) => s.selectBead);
-  const setBeadSize = useStore((s) => s.setBeadSize);
-  const setBeadWidth = useStore((s) => s.setBeadWidth);
-  const removeSelected = useStore((s) => s.removeSelected);
-  const activeBeadId = useStore((s) => s.activeBeadId);
-  const armed = useStore((s) => s.armed);
-  const beadSizes = useStore((s) => s.beadSizes);
-  const beadWidths = useStore((s) => s.beadWidths);
-  const setTemplateSize = useStore((s) => s.setTemplateSize);
-  const setTemplateWidth = useStore((s) => s.setTemplateWidth);
 
-  const instance: BeadConfig | undefined =
-    [...leftBeads, ...rightBeads, ...(centerBead ? [centerBead] : [])].find(
-      (bead) => bead.id === selectedBeadId
-    );
+  const open = useProjects((s) => s.inspectorOpen);
+  const setOpen = useProjects((s) => s.setInspectorOpen);
+  const compact = useIsCompact();
+  const reduceMotion = useReducedMotion();
 
-  const template = findBead(instance?.beadId ?? activeBeadId);
-  const size = instance ? instance.size ?? 1 : beadSizes[template.id] ?? 1;
-  const width = instance ? instance.width ?? 1 : beadWidths[template.id] ?? 1;
+  const slide = reduceMotion
+    ? { duration: 0 }
+    : ({ type: 'spring', stiffness: 420, damping: 40 } as const);
 
-  /**
-   * Both the bead in hand and the type it came from. Placing a bead selects it,
-   * so every adjustment after the first one lands on an instance — and writing
-   * only there meant the size she had just dialled in was forgotten the moment
-   * she placed the next bead, which snapped back to the default she had moved
-   * away from. A size chosen here is a decision about this kind of bead.
-   */
-  const applySize = (next: number) => {
-    if (instance) setBeadSize(instance.id, next);
-    setTemplateSize(instance?.beadId ?? template.id, next);
-  };
-
-  const applyWidth = (next: number) => {
-    if (instance) setBeadWidth(instance.id, next);
-    setTemplateWidth(instance?.beadId ?? template.id, next);
-  };
-
-  if (!instance && !armed) return null;
+  if (compact || !editing) return null;
 
   return (
-    <Card className="pointer-events-auto absolute top-24 left-6 w-64 bg-card/80 backdrop-blur">
-      <CardContent className="flex flex-col gap-5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col">
-            <span className="text-sm font-medium">{template.name}</span>
-            <span className="text-xs text-muted-foreground">
-              {instance ? 'Selected bead' : 'Defaults for new beads'}
-            </span>
-          </div>
-          {instance && (
-            <Button variant="ghost" size="icon-sm" onClick={() => selectBead(null)}>
-              <X />
-            </Button>
-          )}
-        </div>
+    <AnimatePresence initial={false}>
+      {open ? (
+        // Anchored to the edge with the inset as padding rather than as
+        // `left-6`, so `x: -100%` carries the card past the edge exactly — a
+        // percentage offset measured off a `left-6` box leaves a visible sliver.
+        <motion.div
+          key="panel"
+          initial={{ x: '-100%' }}
+          animate={{ x: 0 }}
+          exit={{ x: '-100%' }}
+          transition={slide}
+          className="absolute top-24 left-0 pl-6"
+        >
+          {/* Opaque for the same reason the settings panel is: a size you are
+              judging against the strand behind it cannot be read through. */}
+          <Card className="pointer-events-auto max-h-[calc(100dvh-18rem)] w-64 overflow-y-auto bg-card">
+            <CardContent className="flex flex-col gap-5">
+              {/* The same corner affordance the settings panel folds away with,
+                  and in the card's own corner for the same reason: the cross
+                  below it drops the selection, which is a different thing from
+                  putting the panel away, and two round buttons sharing a row
+                  read as a choice between two crosses. */}
+              <div className="-mt-3 -mr-3 -mb-2 flex justify-end">
+                <button
+                  aria-label="Hide bead settings"
+                  onClick={() => setOpen(false)}
+                  className="grid size-7 place-items-center rounded-full text-muted-foreground ring-1 ring-border transition-colors duration-150 hover:bg-muted hover:text-foreground"
+                >
+                  <ChevronsLeft className="size-3.5" />
+                </button>
+              </div>
 
-        <Separator />
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-medium">{template.name}</span>
+                {instance && (
+                  <Button variant="ghost" size="icon-sm" onClick={() => selectBead(null)}>
+                    <X />
+                  </Button>
+                )}
+              </div>
 
-        <Dimension
-          label="Size"
-          hint="across the wire"
-          value={size}
-          min={BEAD_SIZE_MIN}
-          max={BEAD_SIZE_MAX}
-          onChange={applySize}
+              <Separator />
+
+              <BeadControls />
+            </CardContent>
+          </Card>
+        </motion.div>
+      ) : (
+        // Only ever reached with a bead in hand or one selected: with neither,
+        // the panel has no subject and the component renders nothing at all, so
+        // there is no tab left over pointing at an empty panel.
+        <PanelTab
+          key="tab"
+          side="left"
+          label="Show bead settings"
+          transition={slide}
+          onClick={() => setOpen(true)}
         />
-
-        {/* A charm hangs from a bail rather than threading, so it takes up the
-            bail's footprint on the wire no matter how it is shaped. */}
-        {!template.charm && (
-          <Dimension
-            label="Width"
-            hint="along the wire"
-            value={width}
-            min={BEAD_WIDTH_MIN}
-            max={BEAD_WIDTH_MAX}
-            onChange={applyWidth}
-          />
-        )}
-
-        {instance && (
-          <>
-            <Separator />
-            {/* Removing used to mean entering a persistent destructive mode.
-                It is now just an action on whatever is already in focus. */}
-            <Button variant="ghost" size="sm" className="justify-between text-destructive" onClick={removeSelected}>
-              <span className="flex items-center gap-1.5">
-                <Trash2 /> Remove bead
-              </span>
-              <span className="text-xs text-muted-foreground">⌫</span>
-            </Button>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Dimension({ label, hint, value, min, max, onChange }: {
-  label: string;
-  hint: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (next: number) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <Label>{label}</Label>
-        <span className="text-[10px] text-muted-foreground/70">{hint}</span>
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{value.toFixed(2)}x</span>
-      </div>
-      <Slider
-        min={min}
-        max={max}
-        step={0.05}
-        value={value}
-        onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
-      />
-      {/* 32px rather than 24: these are the panel's only discrete targets and
-          they sit under a slider that is easy to nudge past the value you
-          wanted, so they need to be worth aiming at. */}
-      <div className="flex gap-1.5">
-        {PRESETS.map((preset) => {
-          // Presets are clamped per axis so Width, which runs further than Size,
-          // still lands on its own extremes rather than short of them.
-          const target = Math.min(Math.max(preset.factor, min), max);
-          return (
-            <Button
-              key={preset.label}
-              variant={Math.abs(value - target) < 0.025 ? 'secondary' : 'outline'}
-              size="sm"
-              className="flex-1 px-0 text-xs"
-              onClick={() => onChange(target)}
-            >
-              {preset.label}
-            </Button>
-          );
-        })}
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

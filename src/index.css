@@ -170,6 +170,13 @@
      */
     -webkit-font-smoothing: antialiased;
     /*
+     * Mobile Safari paints its tap feedback as a square over the whole box of
+     * whatever was touched, which on chrome this rounded reads as a stray tile
+     * appearing behind the control. Every control here already answers a tap
+     * with its own colour change.
+     */
+    -webkit-tap-highlight-color: transparent;
+    /*
      * Tells the platform to draw its own dark scrollbars, text selection and
      * form controls. Without it the studio sweep gets a white scrollbar track
      * cut through it. Styling the bar by hand would replace a native control

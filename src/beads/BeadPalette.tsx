@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { BeadTemplate } from '@/beads/library';
 import { cn } from '@/lib/utils';
+import { useIsCompact } from '@/lib/viewport';
 import { useBeadThumbnails } from '@/beads/useBeadThumbnails';
 import { useStore } from '@/store/useStore';
 
@@ -19,6 +20,7 @@ export function BeadPalette({ beads }: { beads: BeadTemplate[] }) {
   const pickBead = useStore((s) => s.pickBead);
   const setHoveredBeadId = useStore((s) => s.setHoveredBeadId);
   const thumbnails = useBeadThumbnails();
+  const compact = useIsCompact();
 
   const rowRef = useRef<HTMLDivElement>(null);
   /** Which sides still have beads past the edge, so only those get an arrow. */
@@ -59,8 +61,13 @@ export function BeadPalette({ beads }: { beads: BeadTemplate[] }) {
   // across its whole width first and only then ramps back in. Each side is
   // measured off its own arrow, so a row with nowhere to scroll keeps both
   // edges sharp rather than dimming a bead that nothing is covering.
-  const HOLD = 40;
-  const RAMP = 64;
+  //
+  // On a phone there is no arrow to clear and no need for one — a row of beads
+  // under a thumb is swiped. The hold goes, which is a bead's worth of row
+  // handed back, and the ramp takes a whole bead instead of most of one: with
+  // nothing else saying the row continues, the fade has to say it on its own.
+  const HOLD = compact ? 0 : 40;
+  const RAMP = compact ? 56 : 64;
   const mask = [
     `transparent ${more.start ? HOLD : 0}px`,
     `black ${more.start ? RAMP : 0}px`,
@@ -136,9 +143,16 @@ export function BeadPalette({ beads }: { beads: BeadTemplate[] }) {
 
       {/* The fade alone says the row continues; it does not say it can be
           moved, and on a trackpad-less mouse there is nothing to move it with.
-          Each arrow appears only for the side that still has beads on it. */}
-      <Edge side="start" shown={more.start} onClick={() => page(-1)} />
-      <Edge side="end" shown={more.end} onClick={() => page(1)} />
+          Each arrow appears only for the side that still has beads on it.
+
+          A thumb needs none of that, and the two arrows cost it a bead of row
+          at each end to sit over. */}
+      {!compact && (
+        <>
+          <Edge side="start" shown={more.start} onClick={() => page(-1)} />
+          <Edge side="end" shown={more.end} onClick={() => page(1)} />
+        </>
+      )}
     </div>
   );
 }

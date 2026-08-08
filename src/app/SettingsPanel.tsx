@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, ChevronsLeft, ChevronsRight, SplitSquareHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronsRight, SplitSquareHorizontal } from 'lucide-react';
+import { PanelTab } from '@/app/PanelTab';
 import { Card, CardContent } from '@/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/ui/collapsible';
 import { Label } from '@/ui/label';
@@ -56,27 +57,42 @@ export function SettingsPanel() {
           animate={{ x: 0 }}
           exit={{ x: '100%' }}
           transition={slide}
-          className="absolute top-24 right-0 pr-6"
+          // Above the dock rather than beside it: on a phone the panel is long
+          // enough to reach the strand strip, and the strip was drawing over it
+          // for no better reason than coming later in the overlay.
+          //
+          // The inset goes on a phone too. A panel floating a few pixels off the
+          // edge reads as something dropped on top of the screen; run into the
+          // edge it reads as something the edge opened up into, which is what it
+          // is — the same join the island makes with the pill.
+          className="absolute top-24 right-0 z-20 sm:pr-6"
         >
           {/* Capped and scrollable: the panel now carries enough sections to run
               past the bottom of a short window and into the dock. */}
-          <Card className="pointer-events-auto max-h-[calc(100dvh-18rem)] w-72 overflow-y-auto bg-card/80 backdrop-blur">
-            <CardContent className="flex flex-col gap-5">
-              {/* A corner affordance rather than a titled header: the panel is
-                  the only thing on this side of the wire, so naming it would
-                  cost a row and answer a question nobody is asking. Pulled up
-                  into the card's own padding — sat on the content grid it was
-                  holding a full row of empty panel above the first setting. */}
-              <div className="-mt-3 -mr-3 -mb-2 flex justify-end">
-                <button
-                  aria-label="Hide settings"
-                  onClick={() => setOpen(false)}
-                  className="grid size-7 place-items-center rounded-full text-muted-foreground ring-1 ring-border transition-colors duration-150 hover:bg-muted hover:text-foreground"
-                >
-                  <ChevronsRight className="size-3.5" />
-                </button>
-              </div>
+          {/* Opaque, like the island. Blur is a good enough backdrop for a pill
+              carrying two words; behind a column of labels, sliders and six
+              backdrop swatches it leaves the beads reading through the panel,
+              and a swatch you judge by looking at it cannot have a necklace
+              showing through it. */}
+          <Card className="pointer-events-auto max-h-[calc(100dvh-18rem)] w-72 bg-card max-sm:rounded-r-none">
+            {/* A corner affordance rather than a titled header: the panel is the
+                only thing on this side of the wire, so naming it would cost a
+                row and answer a question nobody is asking.
 
+                Outside the scrolling half of the card rather than at the top of
+                it: the way out of a panel cannot be a thing you have to scroll
+                back up to find. */}
+            <div className="-mt-3 -mb-4 flex justify-end px-3">
+              <button
+                aria-label="Hide settings"
+                onClick={() => setOpen(false)}
+                className="grid size-7 place-items-center rounded-full text-muted-foreground ring-1 ring-border transition-colors duration-150 hover:bg-muted hover:text-foreground"
+              >
+                <ChevronsRight className="size-3.5" />
+              </button>
+            </div>
+
+            <CardContent className="flex min-h-0 flex-col gap-5 overflow-y-auto">
               {/* Mirror changes what every other control in here does to the strand,
                   so it sits above them rather than off in the opposite corner. It
                   stays out of the folds for the same reason: a setting the rest of
@@ -201,21 +217,13 @@ export function SettingsPanel() {
           </Card>
         </motion.div>
       ) : (
-        // Flush to the edge and half a card wide: enough to read as the panel
-        // tucked away rather than as a new control, and the only thing left on
-        // this side of the wire.
-        <motion.button
+        <PanelTab
           key="tab"
-          aria-label="Show settings"
-          initial={{ x: '100%' }}
-          animate={{ x: 0 }}
-          exit={{ x: '100%' }}
+          side="right"
+          label="Show settings"
           transition={slide}
           onClick={() => setOpen(true)}
-          className="pointer-events-auto absolute top-24 right-0 grid h-10 w-8 place-items-center rounded-l-full bg-card/80 text-muted-foreground ring-1 ring-foreground/10 backdrop-blur transition-colors duration-150 hover:bg-card hover:text-foreground"
-        >
-          <ChevronsLeft className="size-4" />
-        </motion.button>
+        />
       )}
     </AnimatePresence>
   );

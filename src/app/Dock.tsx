@@ -68,7 +68,7 @@ export function Dock() {
           </p>
         )}
 
-        <span className="mr-2 h-9 w-px shrink-0 bg-border" />
+        <span className="mr-1 h-9 w-px shrink-0 bg-border sm:mr-2" />
 
         {/* `+` rather than a palette glyph `D9`: what it opens is a place to add
             beads from, and a plus says that without a legend.
@@ -77,11 +77,14 @@ export function Dock() {
             from the card's left edge — 8 of card padding, 12 of the palette's
             own scroll padding, and 13 of the transparent halo every cut-out
             preview carries. Against that, a plus hard on the 8px of padding was
-            the one thing in the card touching an edge. */}
+            the one thing in the card touching an edge.
+
+            On a phone that measurement is a bead: the row is only five wide,
+            and the margin plus the button was costing it one of the five. */}
         <button
           aria-label="Open the bead gallery"
           onClick={() => setGalleryOpen(true)}
-          className="mr-6 grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-[color,border-color,scale] duration-150 hover:border-foreground/40 hover:text-foreground active:scale-[0.96]"
+          className="mr-3 grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-border text-muted-foreground transition-[color,border-color,scale] duration-150 hover:border-foreground/40 hover:text-foreground active:scale-[0.96] sm:mr-6 sm:size-10"
         >
           <Plus className="size-4" />
         </button>

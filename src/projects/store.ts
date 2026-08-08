@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import { generateId } from '@/lib/id';
+import { isCompact } from '@/lib/viewport';
 import type { BeadTemplate } from '@/beads/library';
 import { useBeadRegistry } from '@/beads/registry';
 import { DEFAULT_DESIGN, designOf, useStore, type Design } from '@/store/useStore';
@@ -33,12 +34,21 @@ interface ProjectsState {
   galleryOpen: boolean;
   setGalleryOpen: (open: boolean) => void;
   /**
-   * Unlike the two above, this one survives leaving the editor and coming back.
-   * Folding the settings away is a decision about how she wants to work, not a
+   * Unlike the two above, these survive leaving the editor and coming back.
+   * Folding a panel away is a decision about how she wants to work, not a
    * transient overlay, so opening a different necklace must not undo it.
    */
   settingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
+  inspectorOpen: boolean;
+  setInspectorOpen: (open: boolean) => void;
+  /**
+   * The phone's toolbar menu. It lives here rather than in the toolbar because
+   * the mode pill has to know: both open into the same band of the frame, and
+   * two of them at once is one too many islands.
+   */
+  menuOpen: boolean;
+  setMenuOpen: (open: boolean) => void;
 
   init: () => Promise<void>;
   /** Opens the bead picking step. Writes nothing `D12`. */
@@ -152,8 +162,14 @@ export const useProjects = create<ProjectsState>((set, get) => {
     setHistoryOpen: (open) => set({ historyOpen: open }),
     galleryOpen: false,
     setGalleryOpen: (open) => set({ galleryOpen: open }),
-    settingsOpen: true,
+    // Tucked away on a phone to begin with. Beside the wire it is a panel;
+    // over it, it is a lid, and the first thing she should see is the necklace.
+    settingsOpen: !isCompact(),
     setSettingsOpen: (open) => set({ settingsOpen: open }),
+    inspectorOpen: true,
+    setInspectorOpen: (open) => set({ inspectorOpen: open }),
+    menuOpen: false,
+    setMenuOpen: (open) => set({ menuOpen: open }),
 
     init: () => (booting ??= (async () => {
       // Before anything is put on the wire. `findBead` is synchronous and runs
