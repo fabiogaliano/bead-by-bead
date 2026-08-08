@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "beads",
+  "compatibility_date": "2026-08-08",
+  "assets": {
+    "directory": "./dist",
+    // Client-rendered app with no server routes: anything that is not a built
+    // asset is a path for the app to resolve, not a miss.
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "beads.fabiogaliano.com", "custom_domain": true }]
+}
