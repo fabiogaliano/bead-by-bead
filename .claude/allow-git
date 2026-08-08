@@ -1,0 +1,2 @@
+# Relaxes the routine git guards for this project only.
+# Force-push and filter-branch stay blocked regardless.
