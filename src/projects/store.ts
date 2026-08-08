@@ -33,6 +33,13 @@ interface ProjectsState {
   setHistoryOpen: (open: boolean) => void;
   galleryOpen: boolean;
   setGalleryOpen: (open: boolean) => void;
+  /**
+   * Unlike the two above, this one survives leaving the editor and coming back.
+   * Folding the settings away is a decision about how she wants to work, not a
+   * transient overlay, so opening a different necklace must not undo it.
+   */
+  settingsOpen: boolean;
+  setSettingsOpen: (open: boolean) => void;
 
   init: () => Promise<void>;
   /** Opens the bead picking step. Writes nothing `D12`. */
@@ -146,6 +153,8 @@ export const useProjects = create<ProjectsState>((set, get) => {
     setHistoryOpen: (open) => set({ historyOpen: open }),
     galleryOpen: false,
     setGalleryOpen: (open) => set({ galleryOpen: open }),
+    settingsOpen: true,
+    setSettingsOpen: (open) => set({ settingsOpen: open }),
 
     init: () => (booting ??= (async () => {
       // Before anything is put on the wire. `findBead` is synchronous and runs
