@@ -6,7 +6,6 @@ import { useBeadRegistry } from '@/beads/registry';
 import { DEFAULT_DESIGN, designOf, useStore, type Design } from '@/store/useStore';
 import * as db from './db';
 import { beadCount, signatureOf, type Project, type Version } from './types';
-import { SEED_PROJECT_NAME, seedDesign } from './seed';
 
 /**
  * Projects and their history. Kept apart from `useStore`, which is the strand
@@ -87,11 +86,11 @@ const nextName = (projects: Project[]) => {
 };
 
 /**
- * `paletteIds` is always passed, never defaulted. A necklace she starts on
- * purpose gets the beads she picked `D12`; the seeded first project and the
- * emergency replacement below both get `null`, meaning every bead. Leaving a
- * default here is how a project ends up on the wire with an empty dock and no
- * picker in front of it.
+ * `paletteIds` is always passed, never defaulted. Every necklace now starts at
+ * the picker, so the beads she chose there are the ones it gets; `null` still
+ * means every bead and is what projects written before the picker existed hold.
+ * Leaving a default here is how a project ends up on the wire with an empty
+ * dock and no picker in front of it.
  */
 const newProject = (
   name: string,
@@ -164,12 +163,11 @@ export const useProjects = create<ProjectsState>((set, get) => {
 
       const projects = await db.listProjects();
 
+      // A first run lands on an empty shelf rather than on a strand nobody
+      // made. Seeding one put a necklace she has to recognise as not hers, and
+      // then delete, between her and starting her own.
       if (projects.length === 0) {
-        const first = newProject(SEED_PROJECT_NAME, seedDesign(), null);
-        await db.putProject(first);
-        set({ projects: [first] });
-        await load(first);
-        set({ ready: true, view: 'editor' });
+        set({ ready: true, view: 'gallery' });
         return;
       }
 
@@ -238,14 +236,17 @@ export const useProjects = create<ProjectsState>((set, get) => {
         await load(remaining[0]);
         return;
       }
-      // She deleted her last project; this only exists so the app has something
-      // to show. It gets every bead rather than none, because she did not ask
-      // for a new necklace and must not be made to furnish one before she can
-      // see the wire again.
-      const fresh = newProject(nextName([]), DEFAULT_DESIGN, null);
-      await db.putProject(fresh);
-      set({ projects: [fresh] });
-      await load(fresh);
+
+      // She deleted her last one, so there is nothing to go back to and the
+      // empty shelf is the honest answer. Conjuring a replacement here would
+      // hand back a necklace at the moment she asked for none.
+      //
+      // Clearing the wire as well as the pointer: `markSaved` is what stops the
+      // autosaver treating the leftover strand as an unsaved edit and retrying
+      // it on every change until she opens something.
+      useStore.getState().loadDesign(DEFAULT_DESIGN);
+      markSaved(DEFAULT_DESIGN);
+      set({ currentId: null, versions: [] });
     },
 
     // The screen switches first and the counts arrive after. Waiting on a read
