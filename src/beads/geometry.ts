@@ -53,6 +53,83 @@ function drilledProfile(
   return pts;
 }
 
+/**
+ * A lathe whose radial divisions are flat facets joined by narrow rounded
+ * edges, instead of a smooth surface of revolution.
+ *
+ * Injection-molded acrylic cannot hold a knife edge: every facet meets its
+ * neighbour across a small radius, on the order of 0.1mm on a 6mm bead, which
+ * is plainly visible and is the strongest tell separating a plastic bead from
+ * cut glass. It is also what makes a facet catch light at all — a perfectly
+ * sharp edge presents no surface to reflect from, which is why a low-segment
+ * lathe under `flatShading` reads as CG.
+ *
+ * The whole construction falls out of where the ring vertices sit. Every vertex
+ * lies on the circle of its profile radius, so a run of two meridians is joined
+ * by a straight chord — a flat facet — and a run of many follows the circle — a
+ * rounded edge. Facet and edge runs each own their vertices at the seam (same
+ * position, separate index, never joined by a triangle), which is what lets
+ * `computeVertexNormals` leave the facets flat while smoothing across the bevel.
+ *
+ * Vertex layout and winding mirror `THREE.LatheGeometry` so these beads shade
+ * identically to the smooth ones.
+ */
+function facetedLathe(
+  pts: THREE.Vector2[],
+  facets: number,
+  bevel: number,
+  bevelSteps = 3
+): THREE.BufferGeometry {
+  const step = (Math.PI * 2) / facets;
+  const inset = (step / 2) * (1 - THREE.MathUtils.clamp(bevel, 0.05, 0.9));
+
+  const runs: number[][] = [];
+  for (let i = 0; i < facets; i++) {
+    const centre = i * step;
+    runs.push([centre - inset, centre + inset]);
+    const edge: number[] = [];
+    for (let s = 0; s <= bevelSteps; s++) {
+      edge.push(centre + inset + ((step - 2 * inset) * s) / bevelSteps);
+    }
+    runs.push(edge);
+  }
+
+  const rows = pts.length;
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+
+  let meridian = 0;
+  for (const run of runs) {
+    for (let k = 0; k < run.length; k++) {
+      const phi = run[k];
+      const sin = Math.sin(phi);
+      const cos = Math.cos(phi);
+      for (let j = 0; j < rows; j++) {
+        position.push(pts[j].x * sin, pts[j].y, pts[j].x * cos);
+        uv.push(phi / (Math.PI * 2), j / (rows - 1));
+      }
+      // Stitched to the previous meridian only inside a run. The seam between a
+      // facet and its bevel is a pair of coincident meridians, and leaving them
+      // unjoined is exactly what lets them carry different normals.
+      if (k > 0) {
+        for (let j = 0; j < rows - 1; j++) {
+          const base = j + (meridian - 1) * rows;
+          index.push(base, base + rows, base + 1, base + rows + 1, base + 1, base + rows);
+        }
+      }
+      meridian++;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** Oblate (rondelle) or spherical bead with a drilled bore. */
 function rondelle(spec: Extract<BeadGeometrySpec, { kind: 'rondelle' }>) {
   const { radius, height, hole } = spec;
@@ -63,6 +140,42 @@ function rondelle(spec: Extract<BeadGeometrySpec, { kind: 'rondelle' }>) {
     spec.chamfer ?? radius * 0.12,
     spec.profileSteps ?? 20,
     () => radius
+  );
+  return spec.facets
+    ? facetedLathe(pts, spec.facets, spec.bevel ?? 0.14)
+    : new THREE.LatheGeometry(pts, spec.segments ?? 48);
+}
+
+/**
+ * Symmetrical faceted bicone — the "crystal" bead. Straight tapers from a sharp
+ * equator to truncated tips, where the bore breaks through.
+ */
+function bicone(spec: Extract<BeadGeometrySpec, { kind: 'bicone' }>) {
+  const { radius, height, hole } = spec;
+  const c = Math.min(spec.chamfer ?? radius * 0.09, height * 0.25, (radius - hole) * 0.3);
+  const bore = height - c;
+  const pts: THREE.Vector2[] = [v2(hole, bore), v2(hole, -bore)];
+  // Roll over the bottom tip, straight taper out to the equator and back up.
+  pts.push(...arc(hole + c, -bore, c, Math.PI, Math.PI * 1.5, 4).slice(1));
+  pts.push(v2(radius, 0));
+  pts.push(...arc(hole + c, bore, c, Math.PI / 2, Math.PI, 4));
+  return facetedLathe(pts, spec.facets ?? 12, spec.bevel ?? 0.16);
+}
+
+/**
+ * Petal / teardrop: a lathe whose widest point sits low, threaded along its
+ * long axis. `taper` is how much radius is given up by the narrow end.
+ */
+function teardrop(spec: Extract<BeadGeometrySpec, { kind: 'teardrop' }>) {
+  const { radius, height, hole } = spec;
+  const taper = spec.taper ?? 0.55;
+  const pts = drilledProfile(
+    radius,
+    height,
+    hole,
+    spec.chamfer ?? radius * 0.1,
+    spec.profileSteps ?? 24,
+    (t) => radius * (1 - taper * Math.pow(t, 1.6))
   );
   return new THREE.LatheGeometry(pts, spec.segments ?? 48);
 }
@@ -165,6 +278,20 @@ function scaleSpec(spec: BeadGeometrySpec, size: number): BeadGeometrySpec {
         height: Math.max(spec.height * size, MIN_WALL),
         chamfer: (spec.chamfer ?? spec.radius * 0.15) * size,
       };
+    case 'bicone':
+      return {
+        ...spec,
+        radius: Math.max(spec.radius * size, spec.hole + MIN_WALL),
+        height: Math.max(spec.height * size, MIN_WALL),
+        chamfer: (spec.chamfer ?? spec.radius * 0.09) * size,
+      };
+    case 'teardrop':
+      return {
+        ...spec,
+        radius: Math.max(spec.radius * size, spec.hole + MIN_WALL),
+        height: Math.max(spec.height * size, MIN_WALL),
+        chamfer: (spec.chamfer ?? spec.radius * 0.1) * size,
+      };
     case 'barrel':
       return {
         ...spec,
@@ -194,6 +321,10 @@ function build(spec: BeadGeometrySpec): THREE.BufferGeometry {
       return rondelle(spec);
     case 'grooved':
       return grooved(spec);
+    case 'bicone':
+      return bicone(spec);
+    case 'teardrop':
+      return teardrop(spec);
     case 'barrel':
       return barrel(spec);
     case 'ring':

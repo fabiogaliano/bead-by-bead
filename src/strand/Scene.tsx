@@ -4,7 +4,7 @@ import { OrbitControls, Environment, Lightformer, ContactShadows } from '@react-
 import { Wire } from './Wire';
 import { useStore } from '@/store/useStore';
 import { STUDIO_BACKGROUND, STUDIO_LIGHTS } from '@/studio/lights';
-import { trackPointerDown } from '@/strand/picking';
+import { trackPointerDown, wasDrag } from '@/strand/picking';
 
 /**
  * A metal bead has no diffuse term — everything you see on it is a reflection
@@ -52,12 +52,26 @@ export function Scene({ paused = false }: { paused?: boolean }) {
         // Transparent so the page's studio sweep shows through: one background
         // behind both the strand and the interface, with no seam where the
         // canvas ends.
-        gl={{ alpha: true, antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.15 }}
+        //
+        // Neutral (Khronos PBR Neutral) rather than ACES: it leaves albedo
+        // alone through the low and mid range and compresses only highlights,
+        // so a bead renders the colour it was authored with. ACES pushes
+        // bright saturated colour towards white, which flattened every finish
+        // towards the same glossy cream.
+        gl={{ alpha: true, antialias: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 0.85 }}
+        // Clicking away from the strand drops the selection. The wire's own hit
+        // tube already did this, but it only covers the wire — anywhere else on
+        // the canvas hit nothing at all, so a selected bead kept its rim no
+        // matter where you clicked. Guarded against drags, or releasing an orbit
+        // over empty space would deselect.
+        onPointerMissed={(e) => {
+          if (wasDrag(e)) return;
+          useStore.getState().selectBead(null);
+        }}
       >
-        <ambientLight intensity={0.15} />
-        <directionalLight position={[6, 8, 6]} intensity={1.6} />
-        <directionalLight position={[-8, 2, 4]} intensity={0.5} color="#cfe0ff" />
-
+        {/* Lit entirely by the Lightformer environment below. Direct lights on
+            top of it would double-count the same rig: they raise the specular
+            floor everywhere and flatten the form. */}
         <StudioEnvironment />
 
         <Wire />

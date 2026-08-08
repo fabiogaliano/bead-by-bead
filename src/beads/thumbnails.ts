@@ -69,8 +69,10 @@ function render(templates: BeadTemplate[]) {
   });
   renderer.setSize(SIZE, SIZE, false);
   renderer.setPixelRatio(1);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  // Must track Scene.tsx exactly: a preview graded differently from the live
+  // bead is worse than no preview.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 0.85;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Cut out rather than matted: with no square behind them the previews sit
   // directly on whatever is underneath, which is what lets the palette drop its

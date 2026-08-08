@@ -16,12 +16,25 @@ export const ROLE_LABELS: Record<BeadRole, string> = {
   charm: 'Charm',
 };
 
-export const MATERIAL_ORDER: BeadFinish[] = ['gold', 'glass', 'stone'];
+export const MATERIAL_ORDER: BeadFinish[] = [
+  'metallized',
+  'acrylic-transparent',
+  'acrylic-opaque',
+  'pearl-coated',
+  'imitation-stone',
+];
 
+/**
+ * Chips are labelled the way a maker shops, not the way the renderer thinks.
+ * She is looking for a gold bead or a pearl; that every one of them is molded
+ * acrylic underneath is our problem, not hers.
+ */
 export const MATERIAL_LABELS: Record<BeadFinish, string> = {
-  gold: 'Gold',
-  glass: 'Glass',
-  stone: 'Stone',
+  metallized: 'Gold',
+  'acrylic-transparent': 'Clear',
+  'acrylic-opaque': 'Opaque',
+  'pearl-coated': 'Pearl',
+  'imitation-stone': 'Stone',
 };
 
 /** Metals, then neutrals, then the spectrum. Alphabetical would scatter greys. */

@@ -68,6 +68,19 @@ const rgb = (hex: string) => {
   return [(i >> 16) & 255, (i >> 8) & 255, i & 255] as const;
 };
 
+/**
+ * The view-dependent effects that make a stone bead worth choosing. None of
+ * them is a roughness problem, and none can be painted into a colour map: what
+ * they have in common is that they appear and vanish as the bead turns.
+ */
+export type StoneOptic =
+  /** Labradorite's blue flash, from interference in broad cleavage lamellae. */
+  | 'labradorescence'
+  /** Tiger eye's cat's-eye band, from parallel fibrous inclusions. */
+  | 'chatoyancy'
+  /** Sunstone's copper glints, from tiny metallic platelets catching light one at a time. */
+  | 'aventurescence';
+
 export interface StoneTextureSpec {
   base: string;
   secondary: string;
@@ -78,12 +91,124 @@ export interface StoneTextureSpec {
   grain?: number;
   /** Min/max of the baked roughness, before the material's own roughness factor. */
   roughness: [number, number];
+  optic?: StoneOptic;
 }
 
 export interface StoneTextures {
   map: THREE.Texture;
   roughnessMap: THREE.Texture;
-  bumpMap: THREE.Texture;
+  /**
+   * Mutually exclusive with `normalMap`, not by choice: three's
+   * `normal_fragment_maps` selects one branch, so binding a normal map makes
+   * the bump map dead code. A stone that needs fleck normals therefore carries
+   * its surface relief inside the normal map instead.
+   */
+  bumpMap?: THREE.Texture;
+  normalMap?: THREE.Texture;
+  /** The flecks are metal; the matrix holding them is not. */
+  metalnessMap?: THREE.Texture;
+  /** R masks the iridescent patches, G varies the film thickness across them. */
+  iridescenceMap?: THREE.Texture;
+  /** RG is the fibre direction in tangent space, B the strength. */
+  anisotropyMap?: THREE.Texture;
+}
+
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
+
+/** Deterministic per-stone sequence, so flecks land in the same place in every map. */
+function rng(seed: number) {
+  let state = seed * 9301 + 49297;
+  return () => {
+    state = (state * 9301 + 49297) % 233280;
+    return state / 233280;
+  };
+}
+
+/**
+ * Height field to tangent-space normal, by central difference.
+ *
+ * Only used where a normal map is unavoidable. Elsewhere the bump map is kept,
+ * because it costs one channel instead of three.
+ */
+function heightToNormal(height: Float32Array, strength: number) {
+  const el = canvas();
+  const ctx = el.getContext('2d')!;
+  const out = ctx.createImageData(SIZE, SIZE);
+  const at = (x: number, y: number) => height[wrap(y, SIZE) * SIZE + wrap(x, SIZE)];
+
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      const len = Math.hypot(dx, dy, 1);
+      const i = (y * SIZE + x) * 4;
+      out.data[i] = (-dx / len) * 127.5 + 127.5;
+      out.data[i + 1] = (-dy / len) * 127.5 + 127.5;
+      out.data[i + 2] = (1 / len) * 127.5 + 127.5;
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return { el, ctx };
+}
+
+/**
+ * Broad, roughly parallel lamellae with soft edges — the twinned planes light
+ * interferes in. Thresholding rather than shading the noise is deliberate:
+ * labradorite flashes in discrete sheets that light up together, not in a
+ * gradient.
+ */
+function buildLabradorescence(seed: number) {
+  const el = canvas();
+  const ctx = el.getContext('2d')!;
+  const out = ctx.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const u = x / SIZE;
+      const v = y / SIZE;
+      const i = (y * SIZE + x) * 4;
+      // Stretched across V so the sheets read as planes cutting the stone.
+      const lamellae = fbm(u, v, seed, 3, 4, 0.3);
+      out.data[i] = smoothstep(0.46, 0.62, lamellae) * 255;
+      // Film thickness varies per sheet, which is why one flashes blue and its
+      // neighbour green from the same angle.
+      out.data[i + 1] = fbm(u, v, seed + 31, 2, 7) * 255;
+      out.data[i + 2] = 0;
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return toTexture(el, false);
+}
+
+/**
+ * A single fibre direction with strength varying along it. The band is not
+ * painted: an anisotropic highlight perpendicular to the fibres is what a
+ * cat's eye *is*, so it forms on its own and slides as the bead turns.
+ */
+function buildChatoyancy(seed: number) {
+  const el = canvas();
+  const ctx = el.getContext('2d')!;
+  const out = ctx.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const i = (y * SIZE + x) * 4;
+      // Heavily stretched noise: fibres, not mottle.
+      const fibre = fbm(x / SIZE, y / SIZE, seed, 3, 22, 0.06);
+      // Direction (1, 0) in tangent space, encoded around 0.5.
+      out.data[i] = 255;
+      out.data[i + 1] = 128;
+      out.data[i + 2] = (0.55 + 0.45 * fibre) * 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  return toTexture(el, false);
 }
 
 const stoneCache = new Map<string, StoneTextures>();
@@ -106,6 +231,9 @@ export function getStoneTextures(key: string, spec: StoneTextureSpec): StoneText
   const colorData = colorCtx.createImageData(SIZE, SIZE);
   const roughData = roughCtx.createImageData(SIZE, SIZE);
   const bumpData = bumpCtx.createImageData(SIZE, SIZE);
+  // Kept at full precision alongside the 8-bit bump canvas, because
+  // aventurescence has to differentiate it into a normal map afterwards.
+  const height = new Float32Array(SIZE * SIZE);
 
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
@@ -128,8 +256,9 @@ export function getStoneTextures(key: string, spec: StoneTextureSpec): StoneText
       roughData.data[i + 3] = 255;
 
       const micro = fbm(u, v, spec.seed + 13, 3, 24) * grain;
-      const b = THREE.MathUtils.clamp(veins * 0.45 + micro * 0.55, 0, 1) * 255;
-      bumpData.data[i] = bumpData.data[i + 1] = bumpData.data[i + 2] = b;
+      const b = THREE.MathUtils.clamp(veins * 0.45 + micro * 0.55, 0, 1);
+      height[y * SIZE + x] = b;
+      bumpData.data[i] = bumpData.data[i + 1] = bumpData.data[i + 2] = b * 255;
       bumpData.data[i + 3] = 255;
     }
   }
@@ -138,13 +267,23 @@ export function getStoneTextures(key: string, spec: StoneTextureSpec): StoneText
   roughCtx.putImageData(roughData, 0, 0);
   bumpCtx.putImageData(bumpData, 0, 0);
 
+  // Aventurescent flecks are metallic platelets, each sitting at its own angle.
+  // That tilt is the entire effect: it decides which few flecks are aimed at a
+  // light from where you happen to be standing, so they fire one at a time as
+  // the bead turns. Painting them into the colour map, as this did before, gives
+  // bright dots that sit there — the one thing real sunstone never does.
+  const sparkle = spec.optic === 'aventurescence';
+  const normal = sparkle ? heightToNormal(height, 2.2) : null;
+  const metalEl = sparkle ? canvas() : null;
+  const metalCtx = metalEl?.getContext('2d') ?? null;
+  if (metalCtx) {
+    metalCtx.fillStyle = '#000000';
+    metalCtx.fillRect(0, 0, SIZE, SIZE);
+  }
+
   if (spec.speck) {
     // Inclusions are both lighter and glossier than the matrix.
-    let rnd = spec.seed * 9301 + 49297;
-    const next = () => {
-      rnd = (rnd * 9301 + 49297) % 233280;
-      return rnd / 233280;
-    };
+    const next = rng(spec.seed);
     const count = spec.speckCount ?? 220;
     for (let i = 0; i < count; i++) {
       const x = next() * SIZE;
@@ -162,6 +301,28 @@ export function getStoneTextures(key: string, spec: StoneTextureSpec): StoneText
       roughCtx.beginPath();
       roughCtx.arc(x, y, r, 0, Math.PI * 2);
       roughCtx.fill();
+
+      if (normal && metalCtx) {
+        const angle = next() * Math.PI * 2;
+        // Shallow. A steeply tilted platelet is aimed away from every light at
+        // once, so a wide range leaves most flecks reading as dark specks
+        // instead of glints — the tilt only has to be enough that they do not
+        // all fire together.
+        const tilt = 0.12 + next() * 0.3;
+        const nz = Math.sqrt(Math.max(1 - tilt * tilt, 0.0001));
+        const enc = (n: number) => Math.round(n * 127.5 + 127.5);
+        normal.ctx.fillStyle = `rgb(${enc(Math.cos(angle) * tilt)},${enc(
+          Math.sin(angle) * tilt
+        )},${enc(nz)})`;
+        normal.ctx.beginPath();
+        normal.ctx.arc(x, y, r, 0, Math.PI * 2);
+        normal.ctx.fill();
+
+        metalCtx.fillStyle = '#ffffff';
+        metalCtx.beginPath();
+        metalCtx.arc(x, y, r, 0, Math.PI * 2);
+        metalCtx.fill();
+      }
     }
     colorCtx.globalAlpha = 1;
     roughCtx.globalAlpha = 1;
@@ -170,7 +331,15 @@ export function getStoneTextures(key: string, spec: StoneTextureSpec): StoneText
   const result: StoneTextures = {
     map: toTexture(colorEl, true),
     roughnessMap: toTexture(roughEl, false),
-    bumpMap: toTexture(bumpEl, false),
+    // One or the other, never both — three would ignore the bump map anyway.
+    ...(normal
+      ? { normalMap: toTexture(normal.el, false) }
+      : { bumpMap: toTexture(bumpEl, false) }),
+    ...(metalEl ? { metalnessMap: toTexture(metalEl, false) } : {}),
+    ...(spec.optic === 'labradorescence'
+      ? { iridescenceMap: buildLabradorescence(spec.seed) }
+      : {}),
+    ...(spec.optic === 'chatoyancy' ? { anisotropyMap: buildChatoyancy(spec.seed) } : {}),
   };
   stoneCache.set(key, result);
   return result;

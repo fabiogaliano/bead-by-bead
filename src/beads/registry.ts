@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { BUILTIN_BEADS, type BeadTemplate } from './library';
+import { BEAD_LIBRARY, migrateTemplate, type BeadTemplate } from './library';
 
 /**
  * Every bead she owns: the ones that ship with the app plus the ones stored in
@@ -20,11 +20,16 @@ const build = (custom: BeadTemplate[]): BeadTemplate[] => {
   // happen — an edited built-in is saved under a fresh id — but if one ever
   // does, one bead with two definitions is worse than losing the built-in.
   const merged = new Map<string, BeadTemplate>();
-  for (const template of [...BUILTIN_BEADS, ...custom]) merged.set(template.id, template);
+  // Custom beads are stored as whole templates, so ones saved before the
+  // acrylic taxonomy still carry the old finish names. This is the boundary
+  // every bead crosses, so it is the one place that has to know.
+  for (const template of [...BEAD_LIBRARY, ...custom.map(migrateTemplate)]) {
+    merged.set(template.id, template);
+  }
   return [...merged.values()];
 };
 
-let index = new Map(BUILTIN_BEADS.map((template) => [template.id, template]));
+let index = new Map(BEAD_LIBRARY.map((template) => [template.id, template]));
 
 interface BeadRegistryState {
   /** Built-in plus custom, in that order. */
@@ -33,7 +38,7 @@ interface BeadRegistryState {
 }
 
 export const useBeadRegistry = create<BeadRegistryState>((set) => ({
-  beads: BUILTIN_BEADS,
+  beads: BEAD_LIBRARY,
   setCustomBeads: (custom) => {
     const beads = build(custom);
     index = new Map(beads.map((template) => [template.id, template]));
@@ -46,7 +51,7 @@ export const useBeadRegistry = create<BeadRegistryState>((set) => ({
  * because a strand saved against a bead that has since been deleted must still
  * open — a missing bead is a wrong bead, not a lost necklace.
  */
-export const findBead = (id: string): BeadTemplate => index.get(id) ?? BUILTIN_BEADS[0];
+export const findBead = (id: string): BeadTemplate => index.get(id) ?? BEAD_LIBRARY[0];
 
 /** The whole library, for callers outside React. */
 export const allBeads = (): BeadTemplate[] => [...index.values()];

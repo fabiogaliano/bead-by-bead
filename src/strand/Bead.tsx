@@ -63,6 +63,34 @@ const YIELD_SCALE = 0.88;
  */
 const MIN_HIT_RADIUS = 0.2;
 
+/**
+ * No two beads out of the same mould sit on a strand alike. Every gold rondelle
+ * shares one cached geometry and one cached material, so without this they are
+ * identical copies in a row — which is among the loudest tells that a render is
+ * synthetic, and among the cheapest to break.
+ *
+ * Both terms are deliberately tiny. The roll matters most: it stops facets,
+ * veining and tooling marks from lining up down the strand, and costs nothing
+ * because the hole axis is the axis of symmetry, so turning a bead about it
+ * cannot change where it sits or how wide it is. The scale jitter is under the
+ * 2% a real moulding run varies by, and is small enough that leaving the
+ * layout's `getBeadWidth` ignorant of it is not worth the coupling.
+ *
+ * Seeded from the instance id so a bead keeps its own turn and heft across
+ * re-renders rather than shuffling every frame.
+ */
+function instanceVariation(instanceId: string) {
+  let h = 2166136261;
+  for (let i = 0; i < instanceId.length; i++) {
+    h ^= instanceId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return {
+    spin: (((h >>> 0) % 4096) / 4096) * Math.PI * 2,
+    scale: 0.985 + ((((h >>> 12) >>> 0) % 4096) / 4096) * 0.03,
+  };
+}
+
 export function Bead({
   position, beadId, side, index, curve, curveLength, instanceId,
   size = 1, width = 1, hitU, fixedU,
@@ -95,6 +123,7 @@ export function Bead({
   }, []);
 
   const template = findBead(beadId);
+  const variation = useMemo(() => instanceVariation(instanceId), [instanceId]);
   const geometry = getBeadGeometry(template, size, width);
   const material = getBeadMaterial(template);
   const charmDrop = template.charm ? getCharmDrop(template, size) : 0;
@@ -157,7 +186,7 @@ export function Bead({
     // beads yielding in turn instead of a row of hard toggles.
     if (bodyRef.current) {
       const yields = intent?.kind === 'replace' || intent?.kind === 'remove';
-      const target = yields ? YIELD_SCALE : 1;
+      const target = (yields ? YIELD_SCALE : 1) * variation.scale;
       const next = THREE.MathUtils.damp(bodyRef.current.scale.x, target, 14, delta);
       bodyRef.current.scale.setScalar(next);
     }
@@ -291,7 +320,9 @@ export function Bead({
           <mesh ref={bailRef} geometry={getBailGeometry()} material={getBailMaterial()} raycast={() => null} />
         )}
 
-        <group ref={bodyRef}>
+        {/* A charm hangs facing forward and is not symmetric about its bail, so
+            only threaded beads may roll. */}
+        <group ref={bodyRef} rotation={template.charm ? undefined : [0, variation.spin, 0]}>
           <mesh
             geometry={geometry}
             material={material}
