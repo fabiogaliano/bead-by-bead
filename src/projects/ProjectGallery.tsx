@@ -49,7 +49,7 @@ export function ProjectGallery() {
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 overflow-y-auto bg-background/95 backdrop-blur-xl">
+    <div className="studio-surface pointer-events-auto absolute inset-0 z-20 overflow-y-auto">
       <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8">
         <header className="mb-8 flex items-end justify-between gap-4">
           <div>

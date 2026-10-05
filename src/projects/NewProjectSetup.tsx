@@ -51,7 +51,7 @@ export function NewProjectSetup() {
       };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col bg-background/95 backdrop-blur-xl">
+    <div className="studio-surface pointer-events-auto absolute inset-0 z-20 flex flex-col">
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-6 pt-10 sm:px-8">
         <motion.header {...enter} className="mb-6 flex shrink-0 items-start gap-4">
           <button

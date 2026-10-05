@@ -38,6 +38,17 @@
   --sidebar-accent-foreground: oklch(0.212 0.019 322.12);
   --sidebar-border: oklch(0.922 0.005 325.62);
   --sidebar-ring: oklch(0.711 0.019 323.02);
+
+  /*
+   * Plum, the opening backdrop. Declared here so the first paint is already the
+   * right surround; the picker overwrites it inline on the root from then on.
+   */
+  --studio-sweep: radial-gradient(
+    130% 95% at 50% 32%,
+    oklch(0.34 0.028 322) 0%,
+    oklch(0.245 0.022 324) 45%,
+    oklch(0.155 0.015 326) 100%
+  );
 }
 
 /*
@@ -147,19 +158,8 @@
      * falling off at the edges. Gold and pearl both need something to fall off
      * against, and the 3D canvas is transparent so the scene and the interface
      * share this one background instead of meeting at a seam.
-     *
-     * The chosen backdrop writes `--studio-sweep` on the root; the fallback is
-     * only ever seen for the frame before that lands.
      */
-    background: var(
-      --studio-sweep,
-      radial-gradient(
-        130% 95% at 50% 32%,
-        oklch(0.34 0.028 322) 0%,
-        oklch(0.245 0.022 324) 45%,
-        oklch(0.155 0.015 326) 100%
-      )
-    );
+    background: var(--studio-sweep);
   }
   html {
     @apply font-sans;
@@ -209,4 +209,14 @@
   [role='slider']:active {
     cursor: grabbing;
   }
+}
+
+/*
+ * For the screens that cover the wire entirely — the shelf and the new-necklace
+ * step. They repaint the same sweep the studio is lit with rather than a flat
+ * panel colour, so walking in and out of a project never crosses a hard edge,
+ * and the backdrop she picked follows her out to the shelf.
+ */
+@utility studio-surface {
+  background: var(--studio-sweep);
 }
